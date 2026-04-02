@@ -1,0 +1,175 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - name: string (required, < 100 chars)
+    //   - email: string (required, valid email)
+    //   - role: string (required, 'customer' or 'admin')
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: products
+    // Document ID: {productId}
+    // Fields:
+    //   - title: string (required, < 200 chars)
+    //   - description: string (required, < 2000 chars)
+    //   - price: number (required, >= 0)
+    //   - imageUrl: string (required, valid url)
+    //   - category: string (required, < 100 chars)
+    //   - isHot: boolean (required)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: carts
+    // Document ID: {userId}
+    // Fields:
+    //   - items: list (required, < 100 items)
+    //     - productId: string
+    //     - quantity: number
+    //
+    // Collection: home_sections
+    // Document ID: {sectionId}
+    // Fields:
+    //   - title: string (required, < 100 chars)
+    //   - type: string (required, 'hero' | 'featured_products' | 'all_products')
+    //   - order: number (required)
+    //   - productIds: list (optional, < 100 items)
+    //   - category: string (optional, < 100 chars)
+    //   - isActive: boolean (required)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: orders
+    // Document ID: {orderId}
+    // Fields:
+    //   - customerName: string (required, < 100 chars)
+    //   - customerEmail: string (required, valid email)
+    //   - items: list (required, < 100 items)
+    //   - total: number (required, >= 0)
+    //   - status: string (required, 'Pending' | 'Processing' | 'Shipped' | 'Delivered' | 'Cancelled' | 'Refunded')
+    //   - createdAt: timestamp (required)
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+        (request.auth.token.email == "YOUR_ADMIN_EMAIL@example.com")
+      );
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(['name', 'email', 'role', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.email is string && isValidEmail(data.email) &&
+             data.role in ['customer', 'admin'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return hasOnlyAllowedFields(['title', 'description', 'price', 'imageUrl', 'category', 'isHot', 'createdAt']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.description is string && data.description.size() < 2000 &&
+             data.price is number && data.price >= 0 &&
+             isValidUrl(data.imageUrl) &&
+             data.category is string && data.category.size() < 100 &&
+             data.isHot is bool &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidCart(data) {
+      return hasOnlyAllowedFields(['items']) &&
+             data.items is list && data.items.size() <= 100;
+    }
+
+    function isValidHomeSection(data) {
+      let allowedFields = ['title', 'type', 'order', 'isActive'];
+      let optionalFields = ['createdAt', 'productIds', 'category', 'subtitle', 'content', 'buttonText', 'buttonLink', 'imageUrl', 'posterEffect'];
+      return request.resource.data.keys().hasAll(allowedFields) &&
+             request.resource.data.keys().hasOnly(allowedFields.concat(optionalFields)) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 100 &&
+             data.type in ['hero', 'featured_products', 'all_products', 'text_block', 'image_banner', 'newsletter', 'testimonials', 'faq'] &&
+             data.order is number &&
+             data.isActive is bool &&
+             (!('createdAt' in data) || data.createdAt is timestamp) &&
+             (!('productIds' in data) || (data.productIds is list && data.productIds.size() <= 100)) &&
+             (!('category' in data) || (data.category is string && data.category.size() < 100)) &&
+             (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() < 200)) &&
+             (!('content' in data) || (data.content is string && data.content.size() < 5000)) &&
+             (!('buttonText' in data) || (data.buttonText is string && data.buttonText.size() < 50)) &&
+             (!('buttonLink' in data) || (data.buttonLink is string && data.buttonLink.size() < 500)) &&
+             (!('imageUrl' in data) || data.imageUrl == '' || (isValidUrl(data.imageUrl))) &&
+             (!('posterEffect' in data) || (data.posterEffect in ['peel', 'rotate', 'ladder']));
+    }
+
+    function isValidOrder(data) {
+      return hasOnlyAllowedFields(['customerName', 'customerEmail', 'items', 'total', 'status', 'createdAt']) &&
+             data.customerName is string && data.customerName.size() > 0 && data.customerName.size() < 100 &&
+             data.customerEmail is string && isValidEmail(data.customerEmail) &&
+             data.items is list && data.items.size() > 0 && data.items.size() <= 100 &&
+             data.total is number && data.total >= 0 &&
+             data.status in ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled', 'Refunded'] &&
+             data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == 'customer' || isAdmin());
+      allow update: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == resource.data.role || isAdmin()) && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+      allow delete: if isAdmin();
+    }
+
+    match /products/{productId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidProduct(request.resource.data);
+      allow update: if isAdmin() && isValidProduct(request.resource.data) && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+      allow delete: if isAdmin();
+    }
+
+    match /carts/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidCart(request.resource.data);
+      allow update: if isOwner(userId) && isValidCart(request.resource.data);
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    match /home_sections/{sectionId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidHomeSection(request.resource.data);
+      allow update: if isAdmin() && isValidHomeSection(request.resource.data) && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+      allow delete: if isAdmin();
+    }
+
+    match /orders/{orderId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidOrder(request.resource.data);
+      allow update: if isAdmin() && isValidOrder(request.resource.data) && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+      allow delete: if isAdmin();
+    }
+  }
+}

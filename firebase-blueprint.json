@@ -1,0 +1,207 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user of the e-commerce platform.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The user's full name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The user's email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["customer", "admin"],
+          "description": "The user's role."
+        },
+        "createdAt": {
+          "type": "timestamp",
+          "description": "When the user was created."
+        }
+      },
+      "required": ["name", "email", "role", "createdAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "A product available for sale.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "The product's title."
+        },
+        "description": {
+          "type": "string",
+          "description": "The product's description."
+        },
+        "price": {
+          "type": "number",
+          "description": "The product's price."
+        },
+        "imageUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "The product's image URL."
+        },
+        "category": {
+          "type": "string",
+          "description": "The product's category."
+        },
+        "isHot": {
+          "type": "boolean",
+          "description": "Whether the product is a hot seller."
+        },
+        "createdAt": {
+          "type": "timestamp",
+          "description": "When the product was created."
+        }
+      },
+      "required": ["title", "description", "price", "imageUrl", "category", "isHot", "createdAt"]
+    },
+    "Cart": {
+      "title": "Cart",
+      "description": "A user's shopping cart.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "number"
+              }
+            },
+            "required": ["productId", "quantity"]
+          },
+          "description": "The items in the cart."
+        }
+      },
+      "required": ["items"]
+    },
+    "HomeSection": {
+      "title": "HomeSection",
+      "description": "A section on the home page.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "The section's title."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["hero", "featured_products", "all_products"],
+          "description": "The type of the section."
+        },
+        "order": {
+          "type": "number",
+          "description": "The order of the section on the page."
+        },
+        "productIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The IDs of the products to display in this section."
+        },
+        "category": {
+          "type": "string",
+          "description": "The category of products to display."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the section is active."
+        },
+        "createdAt": {
+          "type": "timestamp",
+          "description": "When the section was created."
+        }
+      },
+      "required": ["title", "type", "order", "isActive", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A customer order.",
+      "type": "object",
+      "properties": {
+        "customerName": {
+          "type": "string",
+          "description": "The customer's name."
+        },
+        "customerEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "The customer's email."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": { "type": "string" },
+              "quantity": { "type": "number" },
+              "price": { "type": "number" },
+              "title": { "type": "string" }
+            },
+            "required": ["productId", "quantity", "price", "title"]
+          },
+          "description": "The items in the order."
+        },
+        "total": {
+          "type": "number",
+          "description": "The total amount of the order."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Processing", "Shipped", "Delivered", "Cancelled", "Refunded"],
+          "description": "The status of the order."
+        },
+        "createdAt": {
+          "type": "timestamp",
+          "description": "When the order was created."
+        }
+      },
+      "required": ["customerName", "customerEmail", "items", "total", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/User"
+      },
+      "description": "Stores user profiles."
+    },
+    "products/{productId}": {
+      "schema": {
+        "$ref": "#/entities/Product"
+      },
+      "description": "Stores products."
+    },
+    "carts/{userId}": {
+      "schema": {
+        "$ref": "#/entities/Cart"
+      },
+      "description": "Stores user shopping carts."
+    },
+    "home_sections/{sectionId}": {
+      "schema": {
+        "$ref": "#/entities/HomeSection"
+      },
+      "description": "Stores home page sections."
+    },
+    "orders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/Order"
+      },
+      "description": "Stores customer orders."
+    }
+  }
+}
